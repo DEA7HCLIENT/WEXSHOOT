@@ -21,6 +21,7 @@ jobs:
         run: |
           mkdir www
           cp index.html net.js www/
+          grep -q 'net.js' www/index.html || echo '<script src="net.js"></script>' >> www/index.html
           # three.js кладём внутрь APK, чтобы игра запускалась без интернета
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o www/three.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
@@ -35,8 +36,18 @@ jobs:
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
+      - name: Зеркало Maven (обход ошибки 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'END'
+          allprojects {
+            buildscript.repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          END
+
       - name: Собрать APK
-        run: cd android && ./gradlew assembleDebug
+        run: cd android && (./gradlew assembleDebug || (sleep 90 && ./gradlew assembleDebug))
 
       - uses: actions/upload-artifact@v4
         with:
